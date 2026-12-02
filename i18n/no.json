@@ -2,5 +2,14 @@
   "menu.hide": "Skjul",
   "menu.reset": "Tilbakestill størrelse og plassering",
   "menu.about": "Om",
-  "about.text": "KoDansu for Omarchy\nOmarchy-versjon av KoDansu av UbeJelly, inspirert av kona_dancer av Izya (2007).\nKonata-bilder av SrMecha. Klikk for å lukke."
+  "about.text": "KoDansu for Omarchy\nOmarchy-versjon av KoDansu av UbeJelly, inspirert av kona_dancer av Izya (2007).\nKonata-bilder av SrMecha. Klikk for å lukke.",
+  "bar.tooltipShown": "Konata danser (klikk for å skjule, høyreklikk for innstillinger)",
+  "bar.tooltipHidden": "Konata er skjult (klikk for å vise, høyreklikk for innstillinger)",
+  "panel.title": "KoDansu",
+  "panel.size": "Størrelse  %1%",
+  "panel.speed": "Fart  %1 fps",
+  "panel.here": "Flytt til denne skjermen",
+  "panel.reset": "Tilbakestill",
+  "panel.hint": "Dra for å flytte, scroll på henne for å endre størrelse, Shift+scroll for fart.",
+  "panel.serviceMissing": "KoDansu-tjenesten kjører ikke. Slå på pluginen med: omarchy plugin enable io.github.bekkenes.kodansu"
 }

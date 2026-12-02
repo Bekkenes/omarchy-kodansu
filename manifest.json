@@ -2,9 +2,22 @@
   "schemaVersion": 1,
   "id": "io.github.bekkenes.kodansu",
   "name": "KoDansu",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "bekkenes",
   "description": "Konata dances on your desktop: a small transparent overlay you can drag, resize and hide. Omarchy port of KoDansu by UbeJelly.",
-  "kinds": ["service"],
-  "entryPoints": { "service": "Service.qml" }
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "KoDansu",
+    "description": "Show or hide dancing Konata; right-click for size and speed",
+    "category": "Desktop",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
 }

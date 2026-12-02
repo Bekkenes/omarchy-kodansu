@@ -119,6 +119,23 @@ Item {
     saveState()
   }
 
+  // Resize around her centre, so the bar slider doesn't walk her off.
+  function setScale(value) {
+    var next = clamp(Math.round(value * 100) / 100, minScale, maxScale)
+    if (next === root.sizeScale) return
+    var oldW = window.implicitWidth, oldH = window.implicitHeight
+    var cx = window.effectiveX + oldW / 2, cy = window.effectiveY + oldH / 2
+    root.sizeScale = next
+    root.posX = cx - (Math.round(baseWidth * next) + window.pad * 2) / 2
+    root.posY = cy - (Math.round(baseHeight * next) + window.pad * 2) / 2
+    saveState()
+  }
+
+  function setFps(value) {
+    root.fps = Math.round(clamp(value, minFps, maxFps))
+    saveState()
+  }
+
   function reset() {
     var screen = focusedScreen()
     root.screenName = screen ? screen.name : ""
@@ -128,6 +145,20 @@ Item {
     root.fps = defaultFps
     root.shown = true
     saveState()
+  }
+
+  // The current animation frame, shared with the bar widget's mini Konata.
+  property int frame: 0
+
+  function frameUrl(index) {
+    return Qt.resolvedUrl("frames/" + ("00" + index).slice(-3) + ".png")
+  }
+
+  Timer {
+    interval: Math.round(1000 / root.fps)
+    repeat: true
+    running: window.visible
+    onTriggered: root.frame = (root.frame + 1) % root.frameCount
   }
 
   ShellIpc {
@@ -172,15 +203,7 @@ Item {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    property int frame: 0
     property bool hovered: mouse.containsMouse || menu.visible || about.visible
-
-    Timer {
-      interval: Math.round(1000 / root.fps)
-      repeat: true
-      running: window.visible
-      onTriggered: window.frame = (window.frame + 1) % root.frameCount
-    }
 
     Image {
       id: sprite
@@ -188,7 +211,7 @@ Item {
       y: window.pad
       width: window.spriteWidth
       height: window.spriteHeight
-      source: Qt.resolvedUrl("frames/" + ("00" + window.frame).slice(-3) + ".png")
+      source: root.frameUrl(root.frame)
       // Frames are small PNGs; decoding the next one each tick is cheaper than
       // holding all 117 decoded frames in memory.
       cache: false
@@ -254,17 +277,10 @@ Item {
         var up = event.angleDelta.y > 0 || event.angleDelta.x > 0
         if (event.modifiers & Qt.ShiftModifier) {
           root.fps = Math.round(root.clamp(root.fps + (up ? 1 : -1), root.minFps, root.maxFps))
+          root.saveState()
         } else {
-          // Grow and shrink around the centre so she doesn't creep away.
-          var oldW = window.implicitWidth, oldH = window.implicitHeight
-          var cx = window.effectiveX + oldW / 2, cy = window.effectiveY + oldH / 2
-          root.sizeScale = root.clamp(Math.round((root.sizeScale + (up ? 0.05 : -0.05)) * 100) / 100, root.minScale, root.maxScale)
-          var newW = Math.round(root.baseWidth * root.sizeScale) + window.pad * 2
-          var newH = Math.round(root.baseHeight * root.sizeScale) + window.pad * 2
-          root.posX = cx - newW / 2
-          root.posY = cy - newH / 2
+          root.setScale(root.sizeScale + (up ? 0.05 : -0.05))
         }
-        root.saveState()
       }
     }
 

@@ -16,7 +16,9 @@ it runs inside `omarchy-shell` as its own layer surface above your windows.
 omarchy plugin add https://github.com/Bekkenes/omarchy-kodansu.git --enable
 ```
 
-Update later with `omarchy plugin update io.github.bekkenes.kodansu`.
+`add` asks where to put the bar widget (a mini Konata); skip it if you don't
+want one. Update later with `omarchy plugin update io.github.bekkenes.kodansu`,
+then run `omarchy restart shell` if the update adds new files.
 
 ## Use
 
@@ -26,6 +28,16 @@ Update later with `omarchy plugin update io.github.bekkenes.kodansu`.
 | Scroll | Make her bigger or smaller (50–200%) |
 | Shift + scroll | Dance faster or slower (4–30 fps) |
 | Right-click | Menu: Hide, Reset size and position, About |
+
+### Bar widget
+
+A mini Konata in the bar dances along while she is on screen and stands still,
+dimmed, while she is hidden.
+
+- **Click:** show or hide her
+- **Right-click:** panel with size and speed sliders, "Move to this monitor" and Reset
+
+Add it later with `omarchy plugin enable io.github.bekkenes.kodansu --section right`.
 
 Position, size, speed, monitor and visibility are remembered in
 `~/.local/state/kodansu.json`.
