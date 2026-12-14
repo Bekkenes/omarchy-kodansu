@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.bekkenes.kodansu",
   "name": "KoDansu",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "bekkenes",
   "description": "Konata dances on your desktop: a small transparent overlay you can drag, resize and hide. Omarchy port of KoDansu by UbeJelly.",
   "kinds": [

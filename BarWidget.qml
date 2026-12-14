@@ -4,10 +4,10 @@ import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
 
-// Bar button for KoDansu. Left-click shows or hides Konata; right-click opens
-// a panel with size and speed sliders, "move here" and reset. The widget talks
-// to the plugin's own service instance; if that is not loaded it falls back to
-// the service's IPC target for show/hide.
+// Bar button for KoDansu. Left-click shows or hides the dancer; right-click
+// opens a panel with the animation picker, size and speed sliders, "move here"
+// and reset. The widget talks to the plugin's own service instance; if that is
+// not loaded it falls back to the service's IPC target for show/hide.
 BarWidget {
   id: root
   moduleName: "io.github.bekkenes.kodansu"
@@ -25,29 +25,29 @@ BarWidget {
     else if (bar) bar.run("omarchy-shell kodansu toggle")
   }
 
-  // A mini Konata: dances in step with the big one while she is shown, and
+  // A mini dancer: dances in step with the big one while she is shown, and
   // stands still, dimmed, while she is hidden. The frames carry empty space
   // around her, so the whole frame is drawn a little taller than the bar text.
+  readonly property real frameAspect: service && service.baseHeight > 0 ? service.baseWidth / service.baseHeight : 307 / 219
   readonly property int miniHeight: Math.max(16, Math.round(barSize * 0.9))
-  readonly property int miniWidth: Math.round(miniHeight * 307 / 219)
+  readonly property int miniWidth: Math.round(miniHeight * frameAspect)
 
   implicitWidth: (vertical ? Math.min(miniWidth, barSize) : miniWidth) + Style.space(4)
   implicitHeight: barSize
 
-  Image {
+  Dancer {
     id: mini
     anchors.centerIn: parent
     width: root.vertical ? Math.min(root.miniWidth, root.barSize) : root.miniWidth
-    height: Math.round(width * 219 / 307)
-    source: root.service && root.shown
-      ? root.service.frameUrl(root.service.frame)
-      : Qt.resolvedUrl("frames/000.png")
-    sourceSize.width: width * 2
-    sourceSize.height: height * 2
-    cache: false
-    smooth: true
-    mipmap: true
-    fillMode: Image.PreserveAspectFit
+    height: Math.round(width / root.frameAspect)
+    readonly property int shownFrame: root.service && root.shown ? root.service.frame : 0
+    frameSource: root.service
+      ? root.service.frameUrl(shownFrame)
+      : Qt.resolvedUrl("animations/konata/000.png")
+    animated: root.service ? root.service.animated : false
+    animatedSource: root.service ? root.service.animatedUrl : ""
+    frame: shownFrame
+    sourceSize: Qt.size(width * 2, height * 2)
     opacity: root.shown ? 1.0 : 0.45
     Behavior on opacity { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
   }
@@ -123,6 +123,32 @@ BarWidget {
 
         PanelSeparator { foreground: root.bar ? root.bar.foreground : Commons.Color.foreground }
 
+        // One row per animation; only shown once there is more than one.
+        PanelSectionHeader {
+          visible: root.service ? root.service.animations.length > 1 : false
+          foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+          text: strings.t("panel.animation")
+        }
+
+        Column {
+          visible: root.service ? root.service.animations.length > 1 : false
+          width: parent.width
+
+          Repeater {
+            model: root.service ? root.service.animations : []
+
+            Button {
+              required property var modelData
+              width: parent.width
+              leftAlign: true
+              text: modelData.label
+              selected: root.service ? root.service.currentName === modelData.name : false
+              foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+              onClicked: if (root.service) root.service.setAnimation(modelData.name)
+            }
+          }
+        }
+
         PanelSectionHeader {
           foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
           text: strings.t("panel.size").arg(Math.round((root.service ? root.service.sizeScale : 1) * 100))
@@ -170,6 +196,13 @@ BarWidget {
             foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
             onClicked: if (root.service) root.service.reset()
           }
+        }
+
+        Button {
+          text: strings.t("panel.addOwn")
+          tooltipText: strings.t("panel.addOwnTip")
+          foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+          onClicked: if (root.service) root.service.openAnimationsFolder()
         }
 
         Text {

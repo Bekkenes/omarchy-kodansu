@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -11,10 +12,16 @@ import qs.Commons as Commons
 //
 // One small transparent layer-shell surface sits above normal windows. Drag it
 // with the left button, scroll to resize, Shift+scroll to change speed, and
-// right-click for the menu. Where she stands, how big she is and whether she
-// is shown are saved to $XDG_STATE_HOME/kodansu.json.
+// right-click for the menu. Where she stands, how big she is, which animation
+// plays and whether she is shown are saved to $XDG_STATE_HOME/kodansu.json.
 //
-// IPC (omarchy-shell kodansu <fn>): toggle, show, hide, here, reset.
+// Animations are folders: the built-in ones under animations/ in the plugin,
+// and the user's own under $XDG_CONFIG_HOME/kodansu/animations/. A folder holds
+// either numbered PNG frames or one GIF/WebP. A user folder with the same name
+// as a built-in one replaces it.
+//
+// IPC (omarchy-shell kodansu <fn>): toggle, show, hide, here, reset, next,
+// animation <name>, animations, rescan.
 Item {
   id: root
 
@@ -23,10 +30,11 @@ Item {
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
-  // The frames are 307x219; 117 of them make one loop of the dance.
-  readonly property int baseWidth: 307
-  readonly property int baseHeight: 219
-  readonly property int frameCount: 117
+  // Every size is relative to the current animation's frame size. Konata's
+  // frames are 307x219, which stands in until a frame has been read.
+  readonly property int baseWidth: probe.implicitWidth > 0 ? probe.implicitWidth : 307
+  readonly property int baseHeight: probe.implicitHeight > 0 ? probe.implicitHeight : 219
+  readonly property string defaultAnimation: "konata"
   readonly property real minScale: 0.5
   readonly property real maxScale: 2.0
   readonly property int minFps: 4
@@ -36,6 +44,7 @@ Item {
 
   readonly property string home: Quickshell.env("HOME") || ""
   readonly property string statePath: (Quickshell.env("XDG_STATE_HOME") || home + "/.local/state") + "/kodansu.json"
+  readonly property string userAnimationsPath: (Quickshell.env("XDG_CONFIG_HOME") || home + "/.config") + "/kodansu/animations"
 
   // Saved state. x and y are the window's top-left corner on its screen, in
   // logical pixels; -1 means "the default bottom-right corner".
@@ -46,6 +55,7 @@ Item {
   property real posY: -1
   property real sizeScale: 1.0
   property int fps: defaultFps
+  property string animationName: defaultAnimation
 
   readonly property var targetScreen: {
     var screens = Quickshell.screens
@@ -77,6 +87,8 @@ Item {
     root.posY = typeof data.y === "number" && isFinite(data.y) ? data.y : -1
     root.sizeScale = typeof data.scale === "number" && isFinite(data.scale) ? clamp(data.scale, minScale, maxScale) : 1.0
     root.fps = typeof data.fps === "number" && isFinite(data.fps) ? Math.round(clamp(data.fps, minFps, maxFps)) : defaultFps
+    // Older state files have no animation: they keep dancing as Konata.
+    root.animationName = typeof data.animation === "string" && data.animation !== "" ? data.animation.slice(0, 64) : defaultAnimation
     root.loaded = true
   }
 
@@ -94,7 +106,8 @@ Item {
       x: Math.round(root.posX),
       y: Math.round(root.posY),
       scale: Math.round(root.sizeScale * 100) / 100,
-      fps: root.fps
+      fps: root.fps,
+      animation: root.animationName
     }, null, 2) + "\n")
   }
 
@@ -147,17 +160,204 @@ Item {
     saveState()
   }
 
-  // The current animation frame, shared with the bar widget's mini Konata.
+  // ------------------------------------------------------------ animations
+
+  // Every animation folder found, as { name, label, folder }, sorted by label.
+  property var animations: []
+
+  FolderListModel {
+    id: builtinFolders
+    folder: Qt.resolvedUrl("animations")
+    showFiles: false
+    showDirs: true
+    showDotAndDotDot: false
+    onCountChanged: root.readAnimations()
+    onStatusChanged: if (status === FolderListModel.Ready) root.readAnimations()
+  }
+
+  // Watched, so a folder dropped in shows up in the picker right away. If the
+  // animations folder itself did not exist when the shell started, rescan()
+  // starts watching it.
+  FolderListModel {
+    id: userFolders
+    folder: Util.fileUrl(root.userAnimationsPath)
+    showFiles: false
+    showDirs: true
+    showDotAndDotDot: false
+    onCountChanged: root.readAnimations()
+    onStatusChanged: if (status === FolderListModel.Ready) root.readAnimations()
+  }
+
+  function labelFor(name) {
+    var words = String(name).replace(/[-_]+/g, " ").trim()
+    return words.charAt(0).toUpperCase() + words.slice(1)
+  }
+
+  function readAnimations() {
+    var byName = {}
+    var models = [builtinFolders, userFolders]
+    for (var m = 0; m < models.length; m++) {
+      for (var i = 0; i < models[m].count; i++) {
+        var name = String(models[m].get(i, "fileName"))
+        if (name === "" || name.charAt(0) === ".") continue
+        byName[name] = { name: name, label: labelFor(name), folder: String(models[m].get(i, "fileUrl")) }
+      }
+    }
+    var list = []
+    for (var key in byName) list.push(byName[key])
+    list.sort(function(a, b) { return a.label.localeCompare(b.label) })
+    root.animations = list
+  }
+
+  function findAnimation(name) {
+    for (var i = 0; i < root.animations.length; i++) {
+      if (root.animations[i].name === name) return root.animations[i]
+    }
+    return null
+  }
+
+  // The animation on screen: the chosen one, or Konata while it is missing
+  // or has no frames, without forgetting the choice.
+  property bool chosenIsEmpty: false
+  readonly property var currentAnimation: {
+    var chosen = root.chosenIsEmpty ? null : findAnimation(root.animationName)
+    return chosen || findAnimation(defaultAnimation) || (root.animations.length > 0 ? root.animations[0] : null)
+  }
+  readonly property string currentName: currentAnimation ? currentAnimation.name : ""
+  readonly property string currentLabel: currentAnimation ? currentAnimation.label : ""
+
+  // The current animation's frames: either one GIF/WebP (animated) or the
+  // PNGs in natural order, so 2.png comes before 10.png.
+  property bool animated: false
+  property string animatedUrl: ""
+  property var frameUrls: []
+
+  FolderListModel {
+    id: frameFolder
+    folder: root.currentAnimation ? root.currentAnimation.folder : ""
+    showDirs: false
+    caseSensitive: false
+    nameFilters: ["*.png", "*.gif", "*.webp"]
+    onCountChanged: root.readFrames()
+    onStatusChanged: if (status === FolderListModel.Ready) root.readFrames()
+  }
+
+  // Compares runs of digits as numbers. QML's localeCompare ignores the
+  // numeric option, so this is done by hand.
+  function naturalCompare(a, b) {
+    var pa = String(a).toLowerCase().match(/\d+|\D+/g) || []
+    var pb = String(b).toLowerCase().match(/\d+|\D+/g) || []
+    for (var i = 0; i < Math.min(pa.length, pb.length); i++) {
+      var na = /^\d/.test(pa[i]), nb = /^\d/.test(pb[i])
+      if (na && nb) {
+        var diff = parseInt(pa[i], 10) - parseInt(pb[i], 10)
+        if (diff !== 0) return diff
+      } else if (pa[i] !== pb[i]) {
+        return pa[i] < pb[i] ? -1 : 1
+      }
+    }
+    return pa.length - pb.length
+  }
+
+  function readFrames() {
+    if (frameFolder.status !== FolderListModel.Ready) return
+    var pngs = [], moving = []
+    for (var i = 0; i < frameFolder.count; i++) {
+      var name = String(frameFolder.get(i, "fileName"))
+      var entry = { name: name, url: String(frameFolder.get(i, "fileUrl")) }
+      if (/\.png$/i.test(name)) pngs.push(entry)
+      else moving.push(entry)
+    }
+    pngs.sort(function(a, b) { return naturalCompare(a.name, b.name) })
+    moving.sort(function(a, b) { return naturalCompare(a.name, b.name) })
+
+    root.animated = pngs.length === 0 && moving.length > 0
+    root.animatedUrl = root.animated ? moving[0].url : ""
+    root.frameUrls = pngs.map(function(p) { return p.url })
+    root.frame = 0
+
+    // A chosen folder with nothing in it falls back to Konata until the user
+    // picks again. The model reads as empty for a moment while it switches
+    // folders, so look again shortly before deciding.
+    if (pngs.length === 0 && moving.length === 0) emptyCheck.restart()
+    else emptyCheck.stop()
+  }
+
+  Timer {
+    id: emptyCheck
+    interval: 300
+    onTriggered: {
+      if (frameFolder.status === FolderListModel.Ready && frameFolder.count === 0
+          && root.currentName === root.animationName && root.currentName !== defaultAnimation)
+        root.chosenIsEmpty = true
+    }
+  }
+
+  // Reads the size, and for a GIF/WebP the frame count, of the current
+  // animation. Not drawn.
+  AnimatedImage {
+    id: probe
+    visible: false
+    playing: false
+    cache: false
+    source: root.animated ? root.animatedUrl : (root.frameUrls.length > 0 ? root.frameUrls[0] : "")
+  }
+
+  readonly property int frameCount: root.animated ? probe.frameCount : root.frameUrls.length
+
+  // The current animation frame, shared with the bar widget's mini dancer.
   property int frame: 0
 
   function frameUrl(index) {
-    return Qt.resolvedUrl("frames/" + ("00" + index).slice(-3) + ".png")
+    if (root.frameUrls.length === 0) return ""
+    return root.frameUrls[((index % root.frameUrls.length) + root.frameUrls.length) % root.frameUrls.length]
+  }
+
+  function setAnimation(name) {
+    if (!findAnimation(name)) return false
+    root.chosenIsEmpty = false
+    root.animationName = name
+    root.frame = 0
+    saveState()
+    return true
+  }
+
+  function nextAnimation() {
+    if (root.animations.length < 2) return
+    var index = 0
+    for (var i = 0; i < root.animations.length; i++) {
+      if (root.animations[i].name === root.currentName) index = i
+    }
+    setAnimation(root.animations[(index + 1) % root.animations.length].name)
+  }
+
+  // Watch the user's folder again, e.g. after it was first created, and
+  // re-read the current animation's frames.
+  function rescan() {
+    userFolders.folder = ""
+    userFolders.folder = Util.fileUrl(root.userAnimationsPath)
+    frameFolder.folder = ""
+    frameFolder.folder = Qt.binding(function() { return root.currentAnimation ? root.currentAnimation.folder : "" })
+    root.chosenIsEmpty = false
+  }
+
+  // Create the user's animations folder if needed and open it in the file
+  // manager.
+  function openAnimationsFolder() {
+    Quickshell.execDetached(["bash", "-c", "mkdir -p \"$1\" && xdg-open \"$1\"", "kodansu", root.userAnimationsPath])
+    rescanTimer.restart()
+  }
+
+  Timer {
+    id: rescanTimer
+    interval: 500
+    onTriggered: root.rescan()
   }
 
   Timer {
     interval: Math.round(1000 / root.fps)
     repeat: true
-    running: window.visible
+    running: window.visible && root.frameCount > 0
     onTriggered: root.frame = (root.frame + 1) % root.frameCount
   }
 
@@ -169,6 +369,10 @@ Item {
     function hide(): void { root.hide() }
     function here(): void { root.here() }
     function reset(): void { root.reset() }
+    function next(): void { root.nextAnimation() }
+    function animation(name: string): string { return root.setAnimation(name) ? "ok" : "unknown" }
+    function animations(): string { return root.animations.map(function(a) { return a.name }).join("\n") }
+    function rescan(): void { root.rescan() }
   }
 
   PanelWindow {
@@ -205,20 +409,16 @@ Item {
 
     property bool hovered: mouse.containsMouse || menu.visible || about.visible
 
-    Image {
+    Dancer {
       id: sprite
       x: window.pad
       y: window.pad
       width: window.spriteWidth
       height: window.spriteHeight
-      source: root.frameUrl(root.frame)
-      // Frames are small PNGs; decoding the next one each tick is cheaper than
-      // holding all 117 decoded frames in memory.
-      cache: false
-      asynchronous: false
-      smooth: true
-      mipmap: true
-      fillMode: Image.PreserveAspectFit
+      frameSource: root.frameUrl(root.frame)
+      animated: root.animated
+      animatedSource: root.animatedUrl
+      frame: root.frame
       visible: false
     }
 
@@ -307,11 +507,16 @@ Item {
         y: Style.spacing.sm
 
         Repeater {
-          model: [
-            { key: "menu.hide", action: function() { menu.visible = false; root.hide() } },
-            { key: "menu.reset", action: function() { menu.visible = false; root.reset() } },
-            { key: "menu.about", action: function() { menu.visible = false; about.visible = true } }
-          ]
+          model: {
+            var rows = [
+              { key: "menu.hide", action: function() { menu.visible = false; root.hide() } }
+            ]
+            if (root.animations.length > 1)
+              rows.push({ key: "menu.next", action: function() { root.nextAnimation() } })
+            rows.push({ key: "menu.reset", action: function() { menu.visible = false; root.reset() } })
+            rows.push({ key: "menu.about", action: function() { menu.visible = false; about.visible = true } })
+            return rows
+          }
 
           delegate: Rectangle {
             required property var modelData
@@ -325,7 +530,7 @@ Item {
               anchors.verticalCenter: parent.verticalCenter
               x: Style.spacing.controlPaddingX
               textFormat: Text.PlainText
-              text: strings.t(modelData.key)
+              text: modelData.key === "menu.next" ? strings.t(modelData.key).arg(root.currentLabel) : strings.t(modelData.key)
               color: Commons.Color.popups.text
               font.family: Style.font.family
               font.pixelSize: Style.font.body

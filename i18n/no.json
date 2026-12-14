@@ -1,5 +1,6 @@
 {
   "menu.hide": "Skjul",
+  "menu.next": "Neste animasjon (%1)",
   "menu.reset": "Tilbakestill størrelse og plassering",
   "menu.about": "Om",
   "about.text": "KoDansu for Omarchy\nOmarchy-versjon av KoDansu av UbeJelly, inspirert av kona_dancer av Izya (2007).\nKonata-bilder av SrMecha. Klikk for å lukke.",
@@ -11,5 +12,8 @@
   "panel.here": "Flytt til denne skjermen",
   "panel.reset": "Tilbakestill",
   "panel.hint": "Dra for å flytte, scroll på henne for å endre størrelse, Shift+scroll for fart.",
-  "panel.serviceMissing": "KoDansu-tjenesten kjører ikke. Slå på pluginen med: omarchy plugin enable io.github.bekkenes.kodansu"
+  "panel.serviceMissing": "KoDansu-tjenesten kjører ikke. Slå på pluginen med: omarchy plugin enable io.github.bekkenes.kodansu",
+  "panel.animation": "Animasjon",
+  "panel.addOwn": "Legg til egen animasjon…",
+  "panel.addOwnTip": "Åpner ~/.config/kodansu/animations. Lag en mappe der med nummererte PNG-bilder eller én GIF/WebP."
 }
