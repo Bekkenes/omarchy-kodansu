@@ -27,7 +27,7 @@ then run `omarchy restart shell` if the update adds new files.
 | Left-drag | Move her anywhere on the screen |
 | Scroll | Make her bigger or smaller (50–200%) |
 | Shift + scroll | Dance faster or slower (4–30 fps) |
-| Right-click | Menu: Hide, Reset size and position, About |
+| Right-click | Menu: Hide, Next animation, Reset size and position, About |
 
 ### Bar widget
 
@@ -35,12 +35,31 @@ A mini Konata in the bar dances along while she is on screen and stands still,
 dimmed, while she is hidden.
 
 - **Click:** show or hide her
-- **Right-click:** panel with size and speed sliders, "Move to this monitor" and Reset
+- **Right-click:** panel with the animation picker, size and speed sliders, "Move to this monitor", Reset and "Add your own animation…"
 
 Add it later with `omarchy plugin enable io.github.bekkenes.kodansu --section right`.
 
-Position, size, speed, monitor and visibility are remembered in
+Position, size, speed, animation, monitor and visibility are remembered in
 `~/.local/state/kodansu.json`.
+
+### Your own animations
+
+Konata is the default, and you can add your own dancers. Each animation is a
+folder in `~/.config/kodansu/animations/`, and the folder name is what the
+picker shows (`cool-cat` becomes "Cool cat"). Put one of these in it:
+
+- **A GIF or WebP**, e.g. `~/.config/kodansu/animations/cool-cat/cat.gif`
+- **PNG frames**, numbered in play order: `1.png`, `2.png` … `10.png` or
+  `000.png`, `001.png` … (numbers sort as numbers)
+
+A transparent background looks best. The size is taken from the first frame,
+and the speed slider sets the playback speed for every animation. New folders
+show up in the picker as soon as they are created. "Add your own animation…" in
+the bar panel creates the folder and opens it; if you made it by hand while the
+shell was running, run `omarchy-shell kodansu rescan` once.
+
+A folder with the same name as a built-in one (e.g. `konata`) replaces it. If
+the chosen folder is empty, Konata dances until you pick again.
 
 ### Commands
 
@@ -50,6 +69,10 @@ omarchy-shell kodansu show
 omarchy-shell kodansu hide
 omarchy-shell kodansu here     # move her to the focused monitor
 omarchy-shell kodansu reset    # default size, speed and corner
+omarchy-shell kodansu next     # switch to the next animation
+omarchy-shell kodansu animation cool-cat   # pick an animation by folder name
+omarchy-shell kodansu animations           # list them
+omarchy-shell kodansu rescan   # look for new animation folders
 ```
 
 ### Keybinding
